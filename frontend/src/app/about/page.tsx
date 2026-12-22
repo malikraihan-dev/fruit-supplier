@@ -93,7 +93,7 @@ export const revalidate = 600;
 async function getResellerLocations() {
   try {
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1'}/reseller-maps`,
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5010/api/v1'}/reseller-maps`,
       { cache: 'no-store' },
     );
     const data = await res.json();

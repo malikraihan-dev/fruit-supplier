@@ -13,6 +13,7 @@ import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import Image from 'next/image';
 import { formatRupiah } from '@/lib/formatters';
+import { getImageUrl } from '@/lib/image';
 import type { Product, Review } from '@/app/products/[slug]/page';
 import { FruitIcon } from '@/components/ui/icons';
 
@@ -100,10 +101,10 @@ export default function ProductInteractions({
   };
 
   const allImages = [
-    ...(product.imageUrl ? [product.imageUrl] : []),
-    ...(product.images || []).filter(
-      (img: string) => img && !img.startsWith('blob:'),
-    ),
+    ...(product.imageUrl ? [getImageUrl(product.imageUrl)] : []),
+    ...(product.images || [])
+      .filter((img: string) => img && !img.startsWith('blob:'))
+      .map((img: string) => getImageUrl(img)),
   ];
 
   return (
@@ -281,7 +282,7 @@ export default function ProductInteractions({
                 <div className="relative aspect-square bg-g6">
                   {rp.imageUrl ? (
                     <Image
-                      src={rp.imageUrl}
+                      src={getImageUrl(rp.imageUrl)}
                       alt={rp.name}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform"

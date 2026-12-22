@@ -54,10 +54,13 @@ const nextConfig = {
     ],
   },
   async rewrites() {
+    const destinationOrigin = (
+      process.env.NEXT_PUBLIC_API_ORIGIN || 'http://localhost:5010'
+    ).replace(/\/+$/, '');
     return [
       {
         source: '/uploads/:path*',
-        destination: 'http://localhost:5010/uploads/:path*',
+        destination: `${destinationOrigin}/uploads/:path*`,
       },
     ];
   },

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { MONTH_NAMES } from '@/lib/constants';
 import { getJakartaCurrentMonth } from '@/lib/formatters';
+import { getMonthlyClimate } from '@/lib/harvestWeather';
 
 interface SeasonData {
   name: string;
@@ -37,10 +38,10 @@ export default function SeasonCalendar({
   return (
     <div className="bg-white rounded-3xl border border-faint p-6">
       <h3 className="font-bold text-ink text-lg mb-1">
-        🗓️ Kalender Musim Buah
+        🗓️ Kalender Musim Buah & Cuaca Panen
       </h3>
       <p className="text-sm text-muted mb-6">
-        Cek ketersediaan buah berdasarkan musim
+        Cek ketersediaan buah beserta pola cuaca musiman untuk jadwal panen
       </p>
 
       <div className="overflow-x-auto">
@@ -50,22 +51,29 @@ export default function SeasonCalendar({
               <th className="text-left py-2 px-3 font-bold text-ink text-xs min-w-[140px]">
                 Buah
               </th>
-              {MONTH_NAMES.map((month, idx) => (
-                <th
-                  key={month}
-                  className={`text-center py-2 px-1 font-bold text-xs min-w-[44px] cursor-pointer transition-colors ${
-                    idx + 1 === currentMonth
-                      ? 'text-g1 bg-g6 rounded-t-lg'
-                      : hoveredMonth === idx + 1
-                        ? 'text-g2'
-                        : 'text-muted'
-                  }`}
-                  onMouseEnter={() => setHoveredMonth(idx + 1)}
-                  onMouseLeave={() => setHoveredMonth(null)}
-                >
-                  {month.slice(0, 3)}
-                </th>
-              ))}
+              {MONTH_NAMES.map((month, idx) => {
+                const climate = getMonthlyClimate(idx);
+                return (
+                  <th
+                    key={month}
+                    title={`${month}: ${climate.conditionLabel} (${climate.tempMinC}–${climate.tempMaxC}°C, Skor ${climate.harvestScore}/100)`}
+                    className={`text-center py-2 px-1 font-bold text-xs min-w-[44px] cursor-pointer transition-colors ${
+                      idx + 1 === currentMonth
+                        ? 'text-g1 bg-g6 rounded-t-lg'
+                        : hoveredMonth === idx + 1
+                          ? 'text-g2'
+                          : 'text-muted'
+                    }`}
+                    onMouseEnter={() => setHoveredMonth(idx + 1)}
+                    onMouseLeave={() => setHoveredMonth(null)}
+                  >
+                    <div>{month.slice(0, 3)}</div>
+                    <div className="text-sm font-normal mt-0.5">
+                      {climate.icon}
+                    </div>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -106,7 +114,7 @@ export default function SeasonCalendar({
         </table>
       </div>
 
-      <div className="flex items-center gap-6 mt-4 pt-4 border-t border-faint/50">
+      <div className="flex flex-wrap items-center gap-6 mt-4 pt-4 border-t border-faint/50">
         <div className="flex items-center gap-2 text-xs text-muted">
           <div className="w-4 h-4 rounded bg-g5" />
           <span>Musim Panen</span>
@@ -115,6 +123,14 @@ export default function SeasonCalendar({
           <div className="w-4 h-4 rounded bg-g1" />
           <span>Bulan Saat Ini</span>
         </div>
+        {hoveredMonth !== null && (
+          <div className="text-xs text-g1 font-semibold ml-auto">
+            {MONTH_NAMES[hoveredMonth - 1]}:{' '}
+            {getMonthlyClimate(hoveredMonth - 1).icon}{' '}
+            {getMonthlyClimate(hoveredMonth - 1).conditionLabel} · Skor{' '}
+            {getMonthlyClimate(hoveredMonth - 1).harvestScore}/100
+          </div>
+        )}
       </div>
     </div>
   );

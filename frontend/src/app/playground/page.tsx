@@ -15,6 +15,13 @@ import {
   getJakartaCurrentMonth,
   getJakartaCurrentYear,
 } from '@/lib/formatters';
+import {
+  MONTHLY_CLIMATE_PROFILES,
+  getDailyHarvestWeather,
+  getMonthlyClimate,
+  type HarvestSuitability,
+  type SeasonPhase,
+} from '@/lib/harvestWeather';
 import type { Product } from '@/types/product';
 import type { QuizQuestion, QuizResult } from '@/types/quiz';
 
@@ -102,8 +109,35 @@ export default function PlaygroundPage() {
 }
 
 /* ════════════════════════════════════════════
-   PANEL 1: KALENDER MUSIM BUAH (API)
+   PANEL 1: KALENDER MUSIM BUAH & CUACA PANEN
    ════════════════════════════════════════════ */
+const SEASON_BADGE_CLASS: Record<SeasonPhase, string> = {
+  KEMARAU: 'bg-[#fff3d6] text-[#8a5700] border-[#f2d48f]',
+  PANCAROBA: 'bg-g5 text-g1 border-g4',
+  HUJAN: 'bg-[#e3f1fc] text-[#0c569e] border-[#b6daf7]',
+};
+
+const SUITABILITY_STYLE: Record<
+  HarvestSuitability,
+  { badge: string; dot: string; panel: string }
+> = {
+  ideal: {
+    badge: 'bg-g5 text-g1 border-g4',
+    dot: 'bg-g2',
+    panel: 'bg-g6 border-g4/60',
+  },
+  waspada: {
+    badge: 'bg-[#fff3d6] text-[#8a5700] border-[#f2d48f]',
+    dot: 'bg-gold',
+    panel: 'bg-[#fffaf0] border-[#f2d48f]',
+  },
+  tunda: {
+    badge: 'bg-[#feeae4] text-[#b43710] border-[#f7bfb0]',
+    dot: 'bg-red',
+    panel: 'bg-[#fff5f2] border-[#f7bfb0]',
+  },
+};
+
 function CalendarPanel() {
   const currentJakartaYear = getJakartaCurrentYear();
   const currentJakartaMonthIndex = getJakartaCurrentMonth() - 1;
@@ -112,7 +146,10 @@ function CalendarPanel() {
   const [year, setYear] = useState(currentJakartaYear);
   const [month, setMonth] = useState(currentJakartaMonthIndex);
   const [filter, setFilter] = useState('all');
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(
+    currentJakartaDate,
+  );
+  const [showYearClimate, setShowYearClimate] = useState(false);
   const router = useRouter();
 
   const { data: products, isLoading } = useQuery({
@@ -168,6 +205,11 @@ function CalendarPanel() {
   const isCurrentMonth =
     currentJakartaYear === year && currentJakartaMonthIndex === month;
 
+  const monthlyClimate = getMonthlyClimate(month);
+  const selectedWeather = selectedDay
+    ? getDailyHarvestWeather(year, month, selectedDay)
+    : null;
+
   const peakFruits = filteredProducts.filter(
     (p) => getSeasonStatus(p, month) === 'P',
   );
@@ -178,21 +220,39 @@ function CalendarPanel() {
     (p) => getSeasonStatus(p, month) === 'O',
   );
 
+  // Ringkasan sebaran hari ideal/waspada/tunda pada bulan ini
+  const monthSuitabilityCount = Array.from(
+    { length: daysInMonth },
+    (_, i) => getDailyHarvestWeather(year, month, i + 1).suitability,
+  ).reduce(
+    (acc, status) => {
+      acc[status] += 1;
+      return acc;
+    },
+    { ideal: 0, waspada: 0, tunda: 0 },
+  );
+
   if (isLoading) {
     return (
       <div className="bg-white rounded-3xl p-10 shadow-card border border-faint/30 text-center">
         <div className="animate-spin text-4xl mx-auto mb-4">🍊</div>
-        <p className="text-muted">Memuat data musim buah...</p>
+        <p className="text-muted">Memuat data musim buah & cuaca panen...</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-3xl p-10 shadow-card border border-faint/30">
+    <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-card border border-faint/30">
       <div className="flex items-center justify-between flex-wrap gap-3.5 mb-7">
-        <h3 className="font-lora text-2xl font-semibold">
-          📅 Kalender Musim Buah
-        </h3>
+        <div>
+          <h3 className="font-lora text-2xl font-semibold">
+            📅 Kalender Musim Buah & Cuaca Panen
+          </h3>
+          <p className="text-[0.82rem] text-muted mt-1">
+            Cek puncak panen sekaligus estimasi cuaca harian untuk jadwal petik
+            dan kualitas buah terbaik.
+          </p>
+        </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <label className="text-[0.76rem] font-extrabold uppercase tracking-[0.06em] text-muted">
             Filter Buah:
@@ -215,25 +275,188 @@ function CalendarPanel() {
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-3 mb-5">
+      {/* Navigasi Bulan */}
+      <div className="flex items-center justify-center gap-3 mb-6">
         <button
           onClick={() => changeMonth(-1)}
+          aria-label="Bulan sebelumnya"
           className="w-[38px] h-[38px] rounded-full border-[1.5px] border-faint bg-white flex items-center justify-center text-base hover:border-g3 hover:bg-g6 transition-all hover:scale-105"
         >
           ‹
         </button>
-        <span className="text-[1.05rem] font-extrabold min-w-[160px] text-center">
+        <span className="text-[1.05rem] font-extrabold min-w-[168px] text-center">
           {MONTHS_ID[month]} {year}
         </span>
         <button
           onClick={() => changeMonth(1)}
+          aria-label="Bulan berikutnya"
           className="w-[38px] h-[38px] rounded-full border-[1.5px] border-faint bg-white flex items-center justify-center text-base hover:border-g3 hover:bg-g6 transition-all hover:scale-105"
         >
           ›
         </button>
       </div>
 
-      <div className="flex gap-3.5 text-[0.76rem] font-bold text-muted mb-5 flex-wrap">
+      {/* Ringkasan Cuaca & Iklim Panen Bulan Ini */}
+      <div className="mb-6 rounded-2xl border border-faint bg-g6/70 p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-white border border-faint flex items-center justify-center text-2xl shadow-sm flex-shrink-0">
+              {monthlyClimate.icon}
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <h4 className="font-lora text-[1.1rem] font-semibold text-ink">
+                  Cuaca Panen {MONTHS_ID[month]}: {monthlyClimate.conditionLabel}
+                </h4>
+                <span
+                  className={`px-2.5 py-0.5 rounded-pill border text-[0.68rem] font-extrabold uppercase tracking-wider ${SEASON_BADGE_CLASS[monthlyClimate.season]}`}
+                >
+                  {monthlyClimate.seasonLabel}
+                </span>
+              </div>
+              <p className="text-[0.82rem] text-muted leading-relaxed max-w-[660px]">
+                {monthlyClimate.summary}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-faint px-4 py-3 min-w-[175px] flex-shrink-0">
+            <div className="flex items-center justify-between text-[0.68rem] font-extrabold uppercase tracking-wider text-muted mb-1">
+              <span>Indeks Panen</span>
+              <span className="text-g1 text-[0.9rem]">
+                {monthlyClimate.harvestScore}/100
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-faint/60 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  monthlyClimate.harvestScore >= 80
+                    ? 'bg-g2'
+                    : monthlyClimate.harvestScore >= 68
+                      ? 'bg-gold'
+                      : 'bg-red'
+                }`}
+                style={{ width: `${monthlyClimate.harvestScore}%` }}
+              />
+            </div>
+            <p className="text-[0.68rem] text-muted mt-1.5 font-semibold">
+              {monthSuitabilityCount.ideal} ideal ·{' '}
+              {monthSuitabilityCount.waspada} waspada ·{' '}
+              {monthSuitabilityCount.tunda} tunda
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+          {[
+            {
+              label: 'Suhu Rata-rata',
+              value: `${monthlyClimate.tempMinC}–${monthlyClimate.tempMaxC}°C`,
+              icon: '🌡️',
+            },
+            {
+              label: 'Curah Hujan',
+              value: `${monthlyClimate.rainfallMm} mm/bln`,
+              icon: '🌧️',
+            },
+            {
+              label: 'Kelembapan',
+              value: `${monthlyClimate.humidityPct}%`,
+              icon: '💧',
+            },
+            {
+              label: 'Sinar Matahari',
+              value: `${monthlyClimate.sunshineHours} jam/hr`,
+              icon: '☀️',
+            },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="bg-white rounded-xl border border-faint/80 px-3.5 py-2.5 flex items-center gap-2.5"
+            >
+              <span className="text-lg">{stat.icon}</span>
+              <div>
+                <div className="text-[0.64rem] font-extrabold uppercase tracking-wider text-muted">
+                  {stat.label}
+                </div>
+                <div className="text-[0.88rem] font-extrabold text-ink">
+                  {stat.value}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[0.78rem]">
+          <div className="bg-white/90 rounded-xl border border-faint/70 px-3.5 py-2.5 text-muted">
+            <strong className="text-g1">⏰ Waktu Petik Ideal:</strong>{' '}
+            {monthlyClimate.recommendedPickingWindow} —{' '}
+            {monthlyClimate.harvestAdvice}
+          </div>
+          <div className="bg-white/90 rounded-xl border border-faint/70 px-3.5 py-2.5 text-muted">
+            <strong className="text-g1">📦 Pasca Panen & Gudang:</strong>{' '}
+            {monthlyClimate.storageNote}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between flex-wrap gap-2 mt-3 pt-3 border-t border-faint/60">
+          <p className="text-[0.69rem] text-muted">
+            ℹ️ Estimasi berbasis pola iklim musiman sentra buah Indonesia
+            (referensi BMKG); prakiraan harian disimulasikan secara konsisten.
+          </p>
+          <button
+            onClick={() => setShowYearClimate((v) => !v)}
+            className="text-[0.74rem] font-extrabold text-g1 hover:text-g2 transition-colors bg-white border border-faint rounded-pill px-3.5 py-1 cursor-pointer"
+          >
+            {showYearClimate
+              ? 'Sembunyikan Iklim 12 Bulan ▲'
+              : 'Lihat Iklim & Panen 12 Bulan ▼'}
+          </button>
+        </div>
+
+        {showYearClimate && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 mt-4">
+            {MONTHLY_CLIMATE_PROFILES.map((profile, idx) => {
+              const isSelectedMonth = idx === month;
+              return (
+                <button
+                  key={profile.month}
+                  onClick={() => {
+                    setMonth(idx);
+                    setSelectedDay(null);
+                  }}
+                  className={`text-left rounded-xl p-2.5 border transition-all cursor-pointer ${
+                    isSelectedMonth
+                      ? 'bg-g1 text-white border-g1 shadow-sm'
+                      : 'bg-white text-ink border-faint hover:border-g3 hover:bg-g5/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[0.72rem] font-extrabold">
+                      {profile.monthName.slice(0, 3)}
+                    </span>
+                    <span className="text-base">{profile.icon}</span>
+                  </div>
+                  <div
+                    className={`text-[0.68rem] font-bold ${isSelectedMonth ? 'text-white/90' : 'text-g1'}`}
+                  >
+                    Skor {profile.harvestScore}
+                  </div>
+                  <div
+                    className={`text-[0.63rem] ${isSelectedMonth ? 'text-white/75' : 'text-muted'}`}
+                  >
+                    {profile.tempMinC}–{profile.tempMaxC}° ·{' '}
+                    {profile.rainfallMm}mm
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Legend */}
+      <div className="flex gap-x-4 gap-y-2 text-[0.74rem] font-bold text-muted mb-4 flex-wrap">
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded bg-g2" /> Puncak Panen
         </span>
@@ -247,9 +470,19 @@ function CalendarPanel() {
           <span className="w-3 h-3 rounded bg-g3 shadow-[0_0_0_2px_var(--g5)]" />{' '}
           Hari Ini
         </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-g2" /> Cuaca Ideal
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-gold" /> Waspada
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-red" /> Tunda Panen
+        </span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      {/* Grid Kalender */}
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {DAYS_ID.map((d) => (
           <div
             key={d}
@@ -259,7 +492,7 @@ function CalendarPanel() {
           </div>
         ))}
         {Array.from({ length: firstDay }, (_, i) => (
-          <div key={`e${i}`} className="aspect-square" />
+          <div key={`e${i}`} className="min-h-[68px] sm:min-h-[82px]" />
         ))}
         {Array.from({ length: daysInMonth }, (_, i) => {
           const day = i + 1;
@@ -268,52 +501,165 @@ function CalendarPanel() {
           const isToday = isCurrentMonth && day === currentJakartaDate;
           const showFruits = [...peakFruits, ...availFruits];
           const icons = showFruits
-            .slice(0, 4)
+            .slice(0, 3)
             .map((f) => f.category?.icon || '🍊')
             .join('');
           const isSelected = selectedDay === day;
+          const weather = getDailyHarvestWeather(year, month, day);
+          const suitStyle = SUITABILITY_STYLE[weather.suitability];
 
           return (
-            <div
+            <button
+              type="button"
               key={day}
               onClick={() => setSelectedDay(day)}
-              className={`relative aspect-square rounded-[14px] flex flex-col items-center justify-center text-[0.88rem] font-semibold border-2 border-transparent transition-all duration-250 min-h-[60px] cursor-pointer
+              title={`${day} ${MONTHS_ID[month]} — ${weather.conditionLabel}, ${weather.tempMaxC}°C (${weather.suitabilityLabel})`}
+              className={`relative rounded-[14px] flex flex-col items-center justify-between p-1.5 sm:p-2 text-[0.88rem] font-semibold border-2 border-transparent transition-all duration-200 min-h-[68px] sm:min-h-[82px] cursor-pointer
                 ${hasPeak ? 'bg-g6 border-g4 hover:bg-g5 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(45,90,0,.12)]' : ''}
                 ${hasAvail ? 'bg-[rgba(168,207,111,.1)] border-[rgba(168,207,111,.25)] hover:bg-[rgba(168,207,111,.2)] hover:-translate-y-0.5' : ''}
+                ${!hasPeak && !hasAvail ? 'bg-sand/40 border-faint/40 hover:bg-sand/70' : ''}
                 ${isToday ? 'shadow-[0_0_0_3px_var(--g3)] z-[1]' : ''}
-                ${isSelected ? 'shadow-[0_0_0_3px_var(--g2)] -translate-y-0.5 z-[2]' : ''}
+                ${isSelected ? 'shadow-[0_0_0_3px_var(--g1)] -translate-y-0.5 z-[2]' : ''}
               `}
             >
-              <span
-                className={`font-bold text-[0.9rem] leading-none mb-0.5 ${isToday ? 'text-g1 font-black' : ''}`}
-              >
-                {day}
-              </span>
-              {icons && (
-                <span className="text-[0.65rem] leading-none">{icons}</span>
+              <div className="w-full flex items-center justify-between">
+                <span
+                  className={`font-bold text-[0.8rem] sm:text-[0.88rem] leading-none ${isToday ? 'text-g1 font-black' : 'text-ink'}`}
+                >
+                  {day}
+                </span>
+                <span
+                  className={`w-2 h-2 rounded-full ${suitStyle.dot}`}
+                  aria-label={weather.suitabilityLabel}
+                />
+              </div>
+
+              <div className="flex items-center gap-0.5 leading-none my-0.5">
+                <span className="text-[0.85rem] sm:text-[0.95rem]">
+                  {weather.icon}
+                </span>
+                <span className="hidden sm:inline text-[0.65rem] font-bold text-muted">
+                  {weather.tempMaxC}°
+                </span>
+              </div>
+
+              {icons ? (
+                <span className="text-[0.62rem] leading-none truncate max-w-full">
+                  {icons}
+                </span>
+              ) : (
+                <span className="text-[0.58rem] text-muted/60 leading-none">
+                  —
+                </span>
               )}
-            </div>
+            </button>
           );
         })}
       </div>
 
-      {selectedDay && (
-        <div className="mt-5 p-5 px-6 bg-white border-2 border-g4 rounded-[18px] shadow-[0_4px_20px_rgba(45,90,0,.08)] animate-fadeInUp">
-          <div className="flex items-center justify-between mb-4">
-            <span className="font-lora text-[1.1rem] font-semibold">
-              📅 {selectedDay} {MONTHS_ID[month]} {year}
-            </span>
+      {/* Detail Hari Terpilih: Cuaca Panen + Buah Musiman */}
+      {selectedDay && selectedWeather && (
+        <div className="mt-6 p-5 sm:p-6 bg-white border-2 border-g4 rounded-[20px] shadow-[0_4px_20px_rgba(45,90,0,.08)] animate-fadeInUp">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="font-lora text-[1.15rem] font-semibold">
+                📅 {selectedDay} {MONTHS_ID[month]} {year}
+              </span>
+              <span
+                className={`px-3 py-1 rounded-pill border text-[0.7rem] font-extrabold ${SUITABILITY_STYLE[selectedWeather.suitability].badge}`}
+              >
+                {selectedWeather.suitabilityLabel}
+              </span>
+            </div>
             <button
               onClick={() => setSelectedDay(null)}
+              aria-label="Tutup detail tanggal"
               className="w-[30px] h-[30px] rounded-full border-[1.5px] border-faint bg-white flex items-center justify-center text-[0.9rem] hover:bg-g6 hover:border-g3 transition-all"
             >
               ✕
             </button>
           </div>
+
+          {/* Kartu Prakiraan Cuaca Harian */}
+          <div
+            className={`rounded-2xl border p-4 mb-5 ${SUITABILITY_STYLE[selectedWeather.suitability].panel}`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-3">
+                <span className="text-3xl">{selectedWeather.icon}</span>
+                <div>
+                  <div className="text-[0.68rem] font-extrabold uppercase tracking-wider text-muted">
+                    Estimasi Cuaca Panen Harian · {selectedWeather.seasonLabel}
+                  </div>
+                  <div className="font-bold text-[1rem] text-ink">
+                    {selectedWeather.conditionLabel} (
+                    {selectedWeather.tempMinC}–{selectedWeather.tempMaxC}°C)
+                  </div>
+                </div>
+              </div>
+              <div className="text-left sm:text-right">
+                <div className="text-[0.66rem] font-extrabold uppercase tracking-wider text-muted">
+                  Skor Panen Hari Ini
+                </div>
+                <div className="text-xl font-black text-g1">
+                  {selectedWeather.harvestScore}
+                  <span className="text-xs font-semibold text-muted">/100</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-[0.76rem]">
+              <div className="bg-white/90 rounded-xl border border-faint/70 px-3 py-2">
+                <div className="text-[0.62rem] font-bold uppercase text-muted">
+                  Peluang Hujan
+                </div>
+                <div className="font-extrabold text-ink">
+                  {selectedWeather.rainChancePct}%
+                  {selectedWeather.rainfallMmEstimate > 0
+                    ? ` (~${selectedWeather.rainfallMmEstimate}mm)`
+                    : ''}
+                </div>
+              </div>
+              <div className="bg-white/90 rounded-xl border border-faint/70 px-3 py-2">
+                <div className="text-[0.62rem] font-bold uppercase text-muted">
+                  Kelembapan
+                </div>
+                <div className="font-extrabold text-ink">
+                  {selectedWeather.humidityPct}%
+                </div>
+              </div>
+              <div className="bg-white/90 rounded-xl border border-faint/70 px-3 py-2">
+                <div className="text-[0.62rem] font-bold uppercase text-muted">
+                  Kecepatan Angin
+                </div>
+                <div className="font-extrabold text-ink">
+                  {selectedWeather.windKmh} km/jam
+                </div>
+              </div>
+              <div className="bg-white/90 rounded-xl border border-faint/70 px-3 py-2">
+                <div className="text-[0.62rem] font-bold uppercase text-muted">
+                  Jendela Petik
+                </div>
+                <div className="font-extrabold text-g1">
+                  {selectedWeather.pickingWindow}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-[0.79rem] text-ink/85 leading-relaxed">
+              <p>
+                <strong>Dampak ke Buah:</strong> {selectedWeather.fruitNote}
+              </p>
+              <p>
+                <strong>Rekomendasi Panen:</strong> {selectedWeather.actionTip}
+              </p>
+            </div>
+          </div>
+
           {peakFruits.length > 0 && (
             <div className="mb-3.5">
               <div className="text-[0.7rem] font-extrabold uppercase tracking-[0.08em] text-muted mb-2 flex items-center gap-1.5">
-                🟢 Puncak Panen
+                🟢 Puncak Panen ({peakFruits.length} buah)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {peakFruits.map((f) => (
@@ -331,7 +677,7 @@ function CalendarPanel() {
           {availFruits.length > 0 && (
             <div className="mb-3.5">
               <div className="text-[0.7rem] font-extrabold uppercase tracking-[0.08em] text-muted mb-2 flex items-center gap-1.5">
-                🟡 Tersedia
+                🟡 Tersedia Sepanjang Bulan ({availFruits.length} buah)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {availFruits.map((f) => (
@@ -388,17 +734,22 @@ function CalendarPanel() {
           return (
             <div className="mt-6 p-5 px-6 bg-g6 rounded-2xl animate-fadeInUp">
               <h4 className="font-lora text-[1.1rem] font-semibold mb-3.5">
-                {f.category?.icon || '🍊'} Musim {f.name} Sepanjang Tahun
+                {f.category?.icon || '🍊'} Musim & Cuaca Panen {f.name} Sepanjang
+                Tahun
               </h4>
               <div className="flex flex-wrap gap-2">
                 {MONTHS_ID.map((mName, i) => {
                   const status = getSeasonStatus(f, i);
+                  const climate = getMonthlyClimate(i);
                   return (
                     <span
                       key={i}
-                      className={`px-4 py-2 rounded-pill text-[0.82rem] font-bold ${statusMap[status]}`}
+                      className={`px-3.5 py-2 rounded-pill text-[0.78rem] font-bold inline-flex items-center gap-1.5 ${statusMap[status]}`}
                     >
-                      {mName.substring(0, 3)} — {labelMap[status]}
+                      <span>{climate.icon}</span>
+                      <span>
+                        {mName.substring(0, 3)} — {labelMap[status]}
+                      </span>
                     </span>
                   );
                 })}
