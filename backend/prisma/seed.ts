@@ -189,8 +189,8 @@ async function main() {
       minOrderReseller: 3,
       stock: 80,
       unit: 'kg',
-      imageUrl: null,
-      images: [],
+      imageUrl: '/images/products/kelengkeng-pingpong.jpg',
+      images: ['/images/products/kelengkeng-pingpong.jpg'],
       isFeatured: false,
       seasonStart: 1,
       seasonEnd: 3,
@@ -243,8 +243,8 @@ async function main() {
       minOrderReseller: 5,
       stock: 180,
       unit: 'kg',
-      imageUrl: null,
-      images: [],
+      imageUrl: '/images/products/alpukat-mentega.jpg',
+      images: ['/images/products/alpukat-mentega.jpg'],
       isFeatured: true,
       seasonStart: 3,
       seasonEnd: 5,
@@ -279,8 +279,8 @@ async function main() {
       minOrderReseller: 10,
       stock: 300,
       unit: 'buah',
-      imageUrl: null,
-      images: [],
+      imageUrl: '/images/products/nanas-madu-subang.jpg',
+      images: ['/images/products/nanas-madu-subang.jpg'],
       isFeatured: false,
       seasonStart: null,
       seasonEnd: null,
@@ -349,6 +349,12 @@ async function main() {
       priceConsumer: prod.priceConsumer,
       priceReseller: prod.priceReseller,
     };
+    if (prod.imageUrl) {
+      await prisma.orderItem.updateMany({
+        where: { productId: saved.id, productImage: null },
+        data: { productImage: prod.imageUrl },
+      });
+    }
   }
   log(`  ✅ ${productsData.length} Products (with generated studio images)`);
 
