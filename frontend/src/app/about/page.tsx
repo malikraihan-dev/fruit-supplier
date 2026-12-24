@@ -12,28 +12,10 @@ const TEAM = [
     desc: 'Penggerak utama. Membangun BuahKita dari mimpi sederhana memotong rantai distribusi buah.',
   },
   {
-    image: '/images/team/ahmadfaris.jpeg',
-    name: 'Ahmad Faris Al Aziz',
-    role: 'Fullstack Developer',
-    desc: 'Mengatur roadmap produk, koordinasi tim pengembangan, dan memastikan pengembangan Frontend dan Backendnya agar selaras dengan produk akhir',
-  },
-  {
     image: '/images/team/malik.jpeg',
     name: 'Mohammad Malik Raihan O',
     role: 'Fullstack Developer',
-    desc: 'Berfokus pada pengembangan API, logika bisnis, dan integrasi database agar sistem tetap cepat, aman, dan skalabel.',
-  },
-  {
-    image: '/images/team/renaldi.jpeg',
-    name: 'Renaldi Simamora',
-    role: 'Fullstack Developer',
-    desc: 'Mengerjakan antarmuka pengguna dan integrasi layanan agar pengalaman pengguna konsisten, responsif, dan mudah digunakan.',
-  },
-  {
-    image: '/images/team/nabil.jpeg',
-    name: 'Nabil Kurnia Rozano',
-    role: 'Fullstack Developer',
-    desc: 'Menangani pengujian, perbaikan bug, dan peningkatan kualitas fitur untuk memastikan aplikasi siap digunakan di production.',
+    desc: 'Membangun BuahKita dari frontend hingga backend. Mengerjakan antarmuka pengguna dan integrasi layanan agar pengalaman pengguna konsisten, responsif, dan mudah digunakan, serta mengembangkan API, logika bisnis, dan integrasi database agar sistem tetap cepat, aman, dan skalabel.',
   },
 ];
 
@@ -387,7 +369,7 @@ export default async function AboutPage() {
               lewat teknologi dan cinta pada buah lokal.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-[1080px] mx-auto mt-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-[560px] mx-auto mt-10">
             {TEAM.map((t) => (
               <div
                 key={t.name}
